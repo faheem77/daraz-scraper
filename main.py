@@ -3,7 +3,7 @@ import re
 from typing import Any
 from urllib.parse import urljoin
 
-import requests
+from curl_cffi import requests
 
 headers = {
     'accept': 'application/json, text/plain, */*',
