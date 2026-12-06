@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Any
 from urllib.parse import urljoin
 
@@ -42,6 +43,8 @@ def search_products(q: str) -> list[str]:
     while True:
         params['page'] = str(page_number)
         response = requests.get('https://www.daraz.pk/catalog/', params=params, headers=headers)
+        print(f'Fetching page {page_number} for query {q!r} (HTTP {response.status_code})')
+        print("Response content:", response.text)
         response.raise_for_status()
         try:
             data = response.json()
@@ -94,7 +97,46 @@ def search_products(q: str) -> list[str]:
     return urls
 
 
+def fetch_reviews(
+    product_urls: list[str],
+    page_no: int = 1,
+    page_size: int = 5,
+) -> dict[str, Any]:
+    if page_no < 1:
+        raise ValueError(f'Page number must be at least 1: {page_no}')
+    if page_size < 1:
+        raise ValueError(f'Page size must be at least 1: {page_size}')
+
+    reviews_by_item_id: dict[str, Any] = {}
+    for product_url in product_urls:
+        match = re.search(r'-i(\d+)-s\d+\.html$', product_url)
+        if match is None:
+            raise ValueError(f'Unexpected Daraz product URL format: {product_url}')
+
+        item_id = match.group(1)
+        response = requests.get(
+            'https://my.daraz.pk/pdp/review/getReviewList',
+            params={
+                'itemId': item_id,
+                'pageSize': page_size,
+                'filter': 0,
+                'sort': 0,
+                'pageNo': page_no,
+            },
+            headers=headers,
+            timeout=30,
+        )
+        response.raise_for_status()
+        reviews_by_item_id[item_id] = response.json()
+
+    return reviews_by_item_id
+
+
 if __name__ == '__main__':
-    result = search_products('mac to hdmi connector')
+    product_urls = search_products('mac to hdmi connector')
     with open('output.json', 'w') as f:
-        json.dump(result, f, indent=4)
+        json.dump(product_urls, f, indent=4)
+
+    reviews_by_item_id = fetch_reviews(product_urls)
+    with open('reviews.json', 'w') as f:
+        json.dump(reviews_by_item_id, f, indent=4)

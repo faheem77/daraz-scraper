@@ -1,11 +1,14 @@
 # daraz-scraper
 
-Use `search_products(q)` to search Daraz and get SKU-specific product URLs as a
-list. The complete raw response for each page is saved together in
-`response.json`:
+Running `python main.py` searches Daraz for the configured query, saves the
+product URLs to `output.json`, fetches the first five reviews for each product,
+and saves the responses in `reviews.json`. The complete raw search response for
+each page is saved together in `response.json`.
 
 ```python
-from main import search_products
+import json
+from main import fetch_reviews, search_products
 
-urls = search_products("mac to hdmi connector")
+product_urls = search_products("mac to hdmi connector")
+reviews_by_item_id = fetch_reviews(product_urls)
 ```
