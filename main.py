@@ -134,7 +134,7 @@ def fetch_reviews(
 
 if __name__ == '__main__':
     product_urls = search_products('mac to hdmi connector')
-    with open('output.json', 'w') as f:
+    with open('result_output.json', 'w') as f:
         json.dump(product_urls, f, indent=4)
 
     reviews_by_item_id = fetch_reviews(product_urls)
