@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from typing import Any
 from urllib.parse import urljoin
 
@@ -26,7 +27,7 @@ def search_products(q: str) -> list[str]:
         '_keyori': 'ss',
         'ajax': 'true',
         'from': 'search_history',
-        'isFirstRequest': 'true',
+        'isFirstRequest': 'false',
         'q': q,
         'sugg': f'{q}_0_1',
     }
@@ -42,6 +43,8 @@ def search_products(q: str) -> list[str]:
 
     while True:
         params['page'] = str(page_number)
+        if page_number > 1:
+            time.sleep(2)
         response = requests.get('https://www.daraz.pk/catalog/', params=params, headers=headers)
         print(f'Fetching page {page_number} for query {q!r} (HTTP {response.status_code})')
         print("Response content:", response.text)
@@ -133,7 +136,7 @@ def fetch_reviews(
 
 
 if __name__ == '__main__':
-    product_urls = search_products('mac to hdmi connector')
+    product_urls = search_products('headphones')
     with open('result_output.json', 'w') as f:
         json.dump(product_urls, f, indent=4)
 
