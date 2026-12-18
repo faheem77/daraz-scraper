@@ -22,7 +22,7 @@ headers = {
 
 
 
-def search_products(q: str) -> list[str]:
+def search_products(q: str) -> list[dict[str, Any]]:
     params = {
         '_keyori': 'ss',
         'ajax': 'true',
@@ -33,7 +33,7 @@ def search_products(q: str) -> list[str]:
     }
 
     pages: list[dict[str, Any]] = []
-    urls: list[str] = []
+    products: list[dict[str, Any]] = []
     page_number = 1
 
     def save_pages() -> None:
@@ -41,10 +41,15 @@ def search_products(q: str) -> list[str]:
             with open('response.json', 'w') as f:
                 json.dump(pages, f, indent=4)
 
+    def save_products() -> None:
+        with open('result_output.json', 'w') as f:
+            json.dump(products, f, indent=4)
+
     while True:
         params['page'] = str(page_number)
         if page_number > 1:
             time.sleep(2)
+            params = {k: v for k, v in params.items() if k != 'isFirstRequest'}
         response = requests.get('https://www.daraz.pk/catalog/', params=params, headers=headers)
         print(f'Fetching page {page_number} for query {q!r} (HTTP {response.status_code})')
         print("Response content:", response.text)
@@ -65,6 +70,7 @@ def search_products(q: str) -> list[str]:
             raise RuntimeError(f'Daraz returned an unexpected response for page {page_number}.')
 
         pages.append(data)
+        save_pages()
 
         mods = data.get('mods')
         if not isinstance(mods, dict) or not isinstance(mods.get('listItems'), list):
@@ -83,7 +89,26 @@ def search_products(q: str) -> list[str]:
             item_url = urljoin('https://www.daraz.pk', item['itemUrl'])
             if not item_url.endswith('.html'):
                 raise ValueError(f'Unexpected product URL format: {item_url}')
-            urls.append(f"{item_url[:-5]}-s{item['skuId']}.html")
+            product_url = f"{item_url[:-5]}-s{item['skuId']}.html"
+            rating_score = item.get('ratingScore')
+            try:
+                rating = float(rating_score) if rating_score not in (None, '') else None
+            except (TypeError, ValueError):
+                rating = None
+            try:
+                review_count = int(item.get('review') or 0)
+            except (TypeError, ValueError):
+                review_count = 0
+
+            products.append({
+                'name': item.get('name', ''),
+                'rating': rating,
+                'price': item.get('priceShow') or item.get('price'),
+                'review_count': review_count,
+                'seller_name': item.get('sellerName', ''),
+                'url': product_url,
+            })
+            save_products()
 
         if page_number == 1:
             total_results = int(data['mainInfo']['totalResults'])
@@ -96,50 +121,10 @@ def search_products(q: str) -> list[str]:
             break
         page_number += 1
 
-    save_pages()
-    return urls
-
-
-def fetch_reviews(
-    product_urls: list[str],
-    page_no: int = 1,
-    page_size: int = 5,
-) -> dict[str, Any]:
-    if page_no < 1:
-        raise ValueError(f'Page number must be at least 1: {page_no}')
-    if page_size < 1:
-        raise ValueError(f'Page size must be at least 1: {page_size}')
-
-    reviews_by_item_id: dict[str, Any] = {}
-    for product_url in product_urls:
-        match = re.search(r'-i(\d+)-s\d+\.html$', product_url)
-        if match is None:
-            raise ValueError(f'Unexpected Daraz product URL format: {product_url}')
-
-        item_id = match.group(1)
-        response = requests.get(
-            'https://my.daraz.pk/pdp/review/getReviewList',
-            params={
-                'itemId': item_id,
-                'pageSize': page_size,
-                'filter': 0,
-                'sort': 0,
-                'pageNo': page_no,
-            },
-            headers=headers,
-            timeout=30,
-        )
-        response.raise_for_status()
-        reviews_by_item_id[item_id] = response.json()
-
-    return reviews_by_item_id
+    return products
 
 
 if __name__ == '__main__':
-    product_urls = search_products('headphones')
+    products = search_products('headphones')
     with open('result_output.json', 'w') as f:
-        json.dump(product_urls, f, indent=4)
-
-    reviews_by_item_id = fetch_reviews(product_urls)
-    with open('reviews.json', 'w') as f:
-        json.dump(reviews_by_item_id, f, indent=4)
+        json.dump(products, f, indent=4)
