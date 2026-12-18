@@ -52,7 +52,6 @@ def search_products(q: str) -> list[dict[str, Any]]:
             params = {k: v for k, v in params.items() if k != 'isFirstRequest'}
         response = requests.get('https://www.daraz.pk/catalog/', params=params, headers=headers)
         print(f'Fetching page {page_number} for query {q!r} (HTTP {response.status_code})')
-        print("Response content:", response.text)
         response.raise_for_status()
         try:
             data = response.json()
@@ -125,6 +124,6 @@ def search_products(q: str) -> list[dict[str, Any]]:
 
 
 if __name__ == '__main__':
-    products = search_products('headphones')
+    products = search_products('mac to hdmi connector')
     with open('result_output.json', 'w') as f:
         json.dump(products, f, indent=4)
