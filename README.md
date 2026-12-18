@@ -11,5 +11,4 @@ import json
 from main import fetch_reviews, search_products
 
 products = search_products("mac to hdmi connector")
-reviews_by_item_id = fetch_reviews([product["url"] for product in products])
 ```
